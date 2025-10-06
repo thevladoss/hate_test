@@ -1,0 +1,32 @@
+{
+  "contacts": [
+    {
+      "id": 1,
+      "name": "Алиса Смирнова",
+      "email": "alisa@example.com",
+      "phone": "+7 (999) 123-45-67",
+      "status": "active"
+    },
+    {
+      "id": 2,
+      "name": "Марина Петрова",
+      "email": "marina@example.com",
+      "phone": "+7 (999) 234-56-78",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "name": "Катя Иванова",
+      "email": "katya@example.com",
+      "phone": "+7 (999) 345-67-89",
+      "status": "inactive"
+    },
+    {
+      "id": 1759758492645,
+      "name": "Солнышко",
+      "email": "alenaablokova662@gmail.com",
+      "phone": "+7 (999) 999-99-99",
+      "status": "active"
+    }
+  ]
+}

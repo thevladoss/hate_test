@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мои бести</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
+    <link rel="stylesheet" href="main.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Мои бести</h1>
+            <div class="header-controls">
+                <label class="toggle-active">
+                    <input type="checkbox" id="filterActive">
+                    <span>Только активные</span>
+                </label>
+                <button class="btn-add" id="btnAdd">
+                    <i class="uil uil-plus"></i>
+                    Добавить
+                </button>
+            </div>
+        </header>
+
+        <div class="contacts-grid" id="contactsGrid"></div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Добавить контакт</h2>
+                <button class="btn-close" id="btnClose">
+                    <i class="uil uil-times"></i>
+                </button>
+            </div>
+            <form id="contactForm">
+                <input type="hidden" id="contactId">
+                <div class="form-group">
+                    <label for="contactName">Имя</label>
+                    <input type="text" id="contactName" required>
+                </div>
+                <div class="form-group">
+                    <label for="contactEmail">Email</label>
+                    <input type="email" id="contactEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="contactPhone">Телефон</label>
+                    <input type="tel" id="contactPhone" required>
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="contactStatus" checked>
+                        <span>Активный контакт</span>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" id="btnCancel">Отмена</button>
+                    <button type="submit" class="btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="funcs.js"></script>
+    <script>
+        const modal = document.getElementById('modal');
+        const btnAdd = document.getElementById('btnAdd');
+        const btnClose = document.getElementById('btnClose');
+        const btnCancel = document.getElementById('btnCancel');
+        const contactForm = document.getElementById('contactForm');
+        const contactsGrid = document.getElementById('contactsGrid');
+        const filterActive = document.getElementById('filterActive');
+        const modalTitle = document.getElementById('modalTitle');
+        const contactPhone = document.getElementById('contactPhone');
+
+        let isEditMode = false;
+
+        window.onDatabaseLoaded = function() {
+            renderContacts();
+        };
+
+        function formatPhoneMask(value) {
+            const cleaned = value.replace(/\D/g, '');
+            let formatted = '+7 (';
+            
+            if (cleaned.length > 1) {
+                formatted += cleaned.substring(1, 4);
+            }
+            if (cleaned.length >= 5) {
+                formatted += ') ' + cleaned.substring(4, 7);
+            }
+            if (cleaned.length >= 8) {
+                formatted += '-' + cleaned.substring(7, 9);
+            }
+            if (cleaned.length >= 10) {
+                formatted += '-' + cleaned.substring(9, 11);
+            }
+            
+            return formatted;
+        }
+
+        contactPhone.addEventListener('input', (e) => {
+            let value = e.target.value;
+            const cursorPosition = e.target.selectionStart;
+            
+            if (!value.startsWith('+7')) {
+                value = '+7 ' + value.replace(/\D/g, '');
+            }
+            
+            const cleaned = value.replace(/\D/g, '');
+            if (cleaned.length <= 11) {
+                e.target.value = formatPhoneMask(value);
+            }
+        });
+
+        contactPhone.addEventListener('focus', (e) => {
+            if (!e.target.value) {
+                e.target.value = '+7 (';
+            }
+        });
+
+        contactPhone.addEventListener('blur', (e) => {
+            if (e.target.value === '+7 (') {
+                e.target.value = '';
+            }
+        });
+
+        btnAdd.addEventListener('click', () => {
+            isEditMode = false;
+            modalTitle.textContent = 'Добавить контакт';
+            contactForm.reset();
+            document.getElementById('contactStatus').checked = true;
+            modal.classList.add('active');
+        });
+
+        btnClose.addEventListener('click', () => {
+            modal.classList.remove('active');
+        });
+
+        btnCancel.addEventListener('click', () => {
+            modal.classList.remove('active');
+        });
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.classList.remove('active');
+            }
+        });
+
+        contactForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const phone = document.getElementById('contactPhone').value;
+            const phoneDigits = phone.replace(/\D/g, '');
+            
+            if (phoneDigits.length !== 11) {
+                alert('Пожалуйста, введите полный номер телефона');
+                return;
+            }
+            
+            const contactData = {
+                name: document.getElementById('contactName').value,
+                email: document.getElementById('contactEmail').value,
+                phone: phone,
+                status: document.getElementById('contactStatus').checked ? 'active' : 'inactive'
+            };
+
+            if (isEditMode) {
+                contactData.id = parseInt(document.getElementById('contactId').value);
+                editContact(contactData);
+            } else {
+                addContact(contactData);
+            }
+
+            modal.classList.remove('active');
+            renderContacts();
+        });
+
+        filterActive.addEventListener('change', () => {
+            renderContacts();
+        });
+
+        function renderContacts() {
+            const showOnlyActive = filterActive.checked;
+            const contacts = showOnlyActive ? findActiveContacts() : getAllContacts();
+
+            if (contacts.length === 0) {
+                contactsGrid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="uil uil-user-times"></i>
+                        <p>${showOnlyActive ? 'Нет активных контактов' : 'Нет контактов'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            contactsGrid.innerHTML = contacts.map(contact => `
+                <div class="contact-card">
+                    <div class="contact-header">
+                        <div>
+                            <div class="contact-name">${contact.name}</div>
+                            <span class="contact-status ${contact.status}">${contact.status === 'active' ? 'Активный' : 'Неактивный'}</span>
+                        </div>
+                    </div>
+                    <div class="contact-info">
+                        <div class="contact-info-item">
+                            <i class="uil uil-envelope"></i>
+                            <span>${contact.email}</span>
+                        </div>
+                        <div class="contact-info-item">
+                            <i class="uil uil-phone"></i>
+                            <span>${contact.phone}</span>
+                        </div>
+                    </div>
+                    <div class="contact-actions">
+                        <button class="btn-icon" onclick="openEditModal(${contact.id})">
+                            <i class="uil uil-edit"></i>
+                        </button>
+                        <button class="btn-icon delete" onclick="deleteContactHandler(${contact.id})">
+                            <i class="uil uil-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openEditModal(contactId) {
+            const contact = getAllContacts().find(c => c.id === contactId);
+            if (!contact) return;
+
+            isEditMode = true;
+            modalTitle.textContent = 'Редактировать контакт';
+            
+            document.getElementById('contactId').value = contact.id;
+            document.getElementById('contactName').value = contact.name;
+            document.getElementById('contactEmail').value = contact.email;
+            document.getElementById('contactPhone').value = contact.phone;
+            document.getElementById('contactStatus').checked = contact.status === 'active';
+            
+            modal.classList.add('active');
+        }
+
+        function deleteContactHandler(contactId) {
+            if (confirm('Вы уверены, что хотите удалить этот контакт?')) {
+                removeContact(contactId);
+                renderContacts();
+            }
+        }
+    </script>
+</body>
+</html>
+
